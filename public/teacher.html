@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>教师端 · C++ 在线作答</title>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+
+<!-- 登录 -->
+<section id="loginView" class="login-wrap">
+  <div class="login-card">
+    <div class="logo">师</div>
+    <h1>教师控制台</h1>
+    <div class="sub">请输入教师密码进入管理后台</div>
+    <div id="loginErr" class="err hidden"></div>
+    <form id="loginForm">
+      <div class="field">
+        <label>教师密码</label>
+        <input class="input" id="fPwd" type="password" placeholder="默认 admin888" autocomplete="current-password">
+      </div>
+      <button class="btn primary" type="submit" id="btnLogin" style="width:100%;padding:11px;font-size:15px">登录</button>
+    </form>
+    <div class="foot">默认密码 admin888，登录后可在「考试设置」中修改。</div>
+  </div>
+</section>
+
+<!-- 主界面 -->
+<section id="appView" class="t-shell hidden">
+  <header class="topbar">
+    <div class="brand" id="examTitle">C++ 在线作答 · 教师端</div>
+    <div class="t-tabs">
+      <button class="t-tab active" data-tab="students">学生与作答</button>
+      <button class="t-tab" data-tab="analysis">错因分析</button>
+      <button class="t-tab" data-tab="settings">考试设置</button>
+    </div>
+    <div class="spacer"></div>
+    <span class="sync-tip" id="entryTip" title="学生用浏览器打开此地址"></span>
+    <button class="btn sm" id="btnExport">导出成绩</button>
+    <button class="btn sm" id="btnLogout">退出</button>
+  </header>
+
+  <div class="t-body">
+    <!-- 学生列表 -->
+    <aside class="stu-list" id="stuList">
+      <div class="head">
+        <div class="row">
+          <h3>学生（<span id="stuCount">0</span>）</h3>
+          <span class="tag ok" id="onlineCount">在线 0</span>
+        </div>
+        <input class="input sm" id="fSearch" placeholder="搜索姓名 / 学号" style="padding:6px 10px;font-size:13px">
+      </div>
+      <div class="items" id="stuItems"></div>
+    </aside>
+
+    <!-- 主区域 -->
+    <main class="t-main" id="tMain"></main>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+<div id="modalRoot"></div>
+
+<script src="/assets/teacher.js"></script>
+</body>
+</html>

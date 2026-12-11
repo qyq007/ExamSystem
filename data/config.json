@@ -1,0 +1,14 @@
+{
+  "exam": {
+    "title": "C++ 选拔赛模拟联考",
+    "code": "CPP2026",
+    "paperId": "paper1",
+    "durationMin": 0,
+    "startAt": "",
+    "endAt": "",
+    "allowReview": true,
+    "allowLateSubmit": true,
+    "teacherPassword": "admin888",
+    "notice": "共 50 题，满分 100 分。作答会自动保存到本机，并实时同步到教师端。"
+  }
+}
