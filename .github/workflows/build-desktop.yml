@@ -1,0 +1,148 @@
+name: 构建桌面程序
+
+# macOS 的 dmg / zip 只能在 macOS 上产出（需要 ditto / codesign），
+# Linux 的 AppImage 需要 mksquashfs、deb/rpm 需要 fpm 与 rpmbuild，
+# 都跑不了在 Windows 上。所以三平台交给 GitHub 的 runner 分别构建。
+#
+# 用法：
+#   1. 推到 GitHub 后，在 Actions 页面点「构建桌面程序」→ Run workflow
+#   2. 或打标签自动触发：git tag v3.0.1 && git push origin v3.0.1
+#   3. 跑完在该次运行的 Artifacts 里下载各平台安装包
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（留空则用 package.json 里的值）'
+        required: false
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------- Windows
+  windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # 仓库里的 .npmrc 指向国内镜像，GitHub runner 在境外，删掉走官方源更稳
+      - name: 移除国内镜像配置
+        shell: bash
+        run: rm -f .npmrc
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 构建
+        run: npm run build:win
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ExamSystem-windows
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 30
+
+  # ------------------------------------------------------------------ macOS
+  macos:
+    name: macOS (x64 + arm64)
+    runs-on: macos-latest
+    env:
+      # 没有签名证书时不要尝试自动查找，否则构建会报错退出
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: 移除国内镜像配置
+        run: rm -f .npmrc
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 构建
+        run: npm run build:mac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ExamSystem-macos
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  # ------------------------------------------------------------------ Linux
+  linux:
+    name: Linux (x64 + arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: 移除国内镜像配置
+        run: rm -f .npmrc
+
+      # rpm 目标需要系统里有 rpm 命令
+      - name: 安装打包依赖
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 构建
+        run: npm run build:linux
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ExamSystem-linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
+          if-no-files-found: error
+          retention-days: 30
+
+  # 可选：把产物挂到 GitHub Release 上（仅打标签时）
+  release:
+    name: 发布到 Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/**/*.exe
+            artifacts/**/*.dmg
+            artifacts/**/*.AppImage
+            artifacts/**/*.deb
+            artifacts/**/*.rpm
+          generate_release_notes: true

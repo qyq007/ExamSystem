@@ -48,9 +48,10 @@ node server.js            # 或 npm start
 npm install           # 装 Electron + electron-builder（.npmrc 已配国内镜像）
 npm run desktop       # 直接以桌面窗口运行
 npm run build:win     # 出 dist/ExamSystem-3.0.0-win-x64-setup.exe 与 -portable.exe
+npm run build:linux:portable   # Windows 上也能出 Linux 的 .deb + .tar.gz
 ```
 
-`build:mac` / `build:linux` 需在对应系统上执行，详见 [docs/打包说明.md](docs/打包说明.md)。
+`build:mac` 必须在 macOS 上执行；Linux 的 AppImage / rpm 也需要 Linux 环境。三平台一次出包用仓库自带的 `.github/workflows/build-desktop.yml`（GitHub Actions），详见 [docs/打包说明.md](docs/打包说明.md)。
 
 ---
 
