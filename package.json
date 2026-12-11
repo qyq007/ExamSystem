@@ -1,0 +1,132 @@
+{
+  "name": "exam-system",
+  "version": "3.0.0",
+  "private": true,
+  "description": "局域网在线考试系统：网页端出题 / 作答 / 判分 / 分析，可打包为 Windows、macOS、UOS、麒麟桌面程序",
+  "main": "electron/main.js",
+  "author": "ExamSystem",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "serve:9000": "node server.js 9000",
+    "desktop": "electron .",
+    "icon": "node build/make-icon.js",
+    "selftest": "node scripts/selftest.js",
+    "build:win": "electron-builder --win --x64",
+    "build:mac": "electron-builder --mac --x64 --arm64",
+    "build:linux": "electron-builder --linux AppImage deb rpm --x64 --arm64",
+    "build:all": "npm run icon && npm run build:win && npm run build:mac && npm run build:linux"
+  },
+  "engines": {
+    "node": ">=14.14"
+  },
+  "devDependencies": {
+    "electron": "^31.3.1",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "cn.edu.exam.system",
+    "productName": "考试系统",
+    "copyright": "ExamSystem",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "public/**/*",
+      "server.js",
+      "package.json",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "data/templates",
+        "to": "templates"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "ExamSystem-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "考试系统",
+      "artifactName": "ExamSystem-${version}-win-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "ExamSystem-${version}-win-${arch}-portable.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.education",
+      "artifactName": "ExamSystem-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "rpm",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Education",
+      "synopsis": "局域网在线考试系统",
+      "description": "局域网在线考试系统，支持网页出题、作答、判分与错因分析。",
+      "artifactName": "ExamSystem-${version}-linux-${arch}.${ext}"
+    }
+  }
+}

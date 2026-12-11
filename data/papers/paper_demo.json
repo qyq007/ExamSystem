@@ -1,0 +1,267 @@
+{
+  "id": "paper_demo",
+  "title": "示例试卷（可自由修改或删除）",
+  "intro": [
+    {
+      "id": "b_demo_intro",
+      "type": "text",
+      "text": "本卷用于体验系统功能，**不影响真实教学**。作答过程会自动保存，断网也不会丢答案。"
+    }
+  ],
+  "note": "这份示例演示了单选、多选、填空（含数值格式）、代码题、流程图题、文件上传题。",
+  "updatedAt": 1796993416804,
+  "sections": [
+    {
+      "id": "sec_demo_1",
+      "title": "一、单项选择题",
+      "desc": "",
+      "blocks": [],
+      "questions": [
+        {
+          "id": "q_demo_1",
+          "type": "single",
+          "score": 4,
+          "topic": "计算机网络-协议",
+          "stem": "在 TCP/IP 参考模型中，负责端到端可靠传输的是（　）。",
+          "blocks": [],
+          "options": [
+            {
+              "key": "A",
+              "text": "网络接口层"
+            },
+            {
+              "key": "B",
+              "text": "网际层"
+            },
+            {
+              "key": "C",
+              "text": "传输层"
+            },
+            {
+              "key": "D",
+              "text": "应用层"
+            }
+          ],
+          "answer": [
+            "C"
+          ],
+          "blanks": [],
+          "explain": "传输层（TCP）提供面向连接的、可靠的端到端数据传输；UDP 同样位于传输层但不可靠。"
+        },
+        {
+          "id": "q_demo_2",
+          "type": "single",
+          "score": 6,
+          "topic": "程序设计-循环",
+          "stem": "阅读下面的代码，程序运行后输出的结果是（　）。",
+          "blocks": [
+            {
+              "id": "b_demo_code",
+              "type": "code",
+              "code": "let sum = 0;\nfor (let i = 1; i <= 5; i++) {\n  if (i % 2 === 0) continue;\n  sum += i;\n}\nconsole.log(sum);",
+              "lang": "javascript"
+            }
+          ],
+          "options": [
+            {
+              "key": "A",
+              "text": "6"
+            },
+            {
+              "key": "B",
+              "text": "9"
+            },
+            {
+              "key": "C",
+              "text": "15"
+            },
+            {
+              "key": "D",
+              "text": "0"
+            }
+          ],
+          "answer": [
+            "B"
+          ],
+          "blanks": [],
+          "explain": "`continue` 跳过偶数，累加 1+3+5=9。"
+        }
+      ]
+    },
+    {
+      "id": "sec_demo_2",
+      "title": "二、多项选择题",
+      "desc": "每题有两个或两个以上正确答案，多选、少选、错选均不得分。",
+      "blocks": [],
+      "questions": [
+        {
+          "id": "q_demo_3",
+          "type": "multiple",
+          "score": 6,
+          "topic": "操作系统-进程",
+          "stem": "下列哪些属于进程的基本状态？（　）",
+          "blocks": [],
+          "options": [
+            {
+              "key": "A",
+              "text": "就绪"
+            },
+            {
+              "key": "B",
+              "text": "运行"
+            },
+            {
+              "key": "C",
+              "text": "阻塞"
+            },
+            {
+              "key": "D",
+              "text": "编译"
+            }
+          ],
+          "answer": [
+            "A",
+            "B",
+            "C"
+          ],
+          "blanks": [],
+          "explain": "进程的三种基本状态为就绪、运行、阻塞。"
+        }
+      ]
+    },
+    {
+      "id": "sec_demo_3",
+      "title": "三、填空题",
+      "desc": "填空支持宽松匹配（忽略大小写与多余空格）、严格匹配、数值（可设容差）、正则与关键词包含五种判分格式。",
+      "blocks": [],
+      "questions": [
+        {
+          "id": "q_demo_4",
+          "type": "fill",
+          "score": 6,
+          "topic": "计算机网络-IP",
+          "stem": "IPv4 地址长度为 {{}} 位，通常用点分十进制表示；IPv6 地址长度为 {{}} 位。",
+          "blocks": [],
+          "options": [],
+          "answer": [],
+          "blanks": [
+            {
+              "id": "bl1",
+              "answer": "32",
+              "accept": [
+                "三十二"
+              ],
+              "match": "number",
+              "tolerance": 0,
+              "width": 6,
+              "hint": "填数字"
+            },
+            {
+              "id": "bl2",
+              "answer": "128",
+              "accept": [],
+              "match": "number",
+              "tolerance": 0,
+              "width": 6,
+              "hint": "填数字"
+            }
+          ],
+          "explain": "IPv4 为 32 位，IPv6 为 128 位。"
+        },
+        {
+          "id": "q_demo_5",
+          "type": "fill",
+          "score": 4,
+          "topic": "数学-圆周率",
+          "stem": "圆周率精确到小数点后两位是 {{}}。",
+          "blocks": [],
+          "options": [],
+          "answer": [],
+          "blanks": [
+            {
+              "id": "bl1",
+              "answer": "3.14",
+              "accept": [
+                "3.1416"
+              ],
+              "match": "number",
+              "tolerance": 0.01,
+              "width": 8,
+              "hint": "如 3.14"
+            }
+          ],
+          "explain": "允许 ±0.01 的误差。"
+        }
+      ]
+    },
+    {
+      "id": "sec_demo_4",
+      "title": "四、综合题",
+      "desc": "",
+      "blocks": [],
+      "questions": [
+        {
+          "id": "q_demo_6",
+          "type": "single",
+          "score": 4,
+          "topic": "算法-流程",
+          "stem": "根据下面的流程图，若输入 n = 3，输出的结果是（　）。",
+          "blocks": [
+            {
+              "id": "b_demo_chart",
+              "type": "mermaid",
+              "code": "graph TD\n  A([开始]) --> B[/输入 n/]\n  B --> C[s = 0, i = 1]\n  C --> D{i <= n ?}\n  D -- 是 --> E[s = s + i]\n  E --> F[i = i + 1]\n  F --> D\n  D -- 否 --> G[/输出 s/]\n  G --> H([结束])",
+              "caption": "图 1  求 1+2+…+n 的流程"
+            }
+          ],
+          "options": [
+            {
+              "key": "A",
+              "text": "3"
+            },
+            {
+              "key": "B",
+              "text": "5"
+            },
+            {
+              "key": "C",
+              "text": "6"
+            },
+            {
+              "key": "D",
+              "text": "9"
+            }
+          ],
+          "answer": [
+            "C"
+          ],
+          "blanks": [],
+          "explain": "累加 1+2+3=6。"
+        },
+        {
+          "id": "q_demo_7",
+          "type": "file",
+          "score": 10,
+          "topic": "实训-报告",
+          "stem": "请把本次实验的**实验报告**（PDF 或 Word）与**源代码压缩包**上传到这里，教师会人工评阅。",
+          "blocks": [
+            {
+              "id": "b_demo_text",
+              "type": "text",
+              "text": "要求：\n1. 报告命名格式：学号-姓名-实验报告.pdf\n2. 源代码打包为 zip，包含 README\n3. 允许上传多个文件"
+            }
+          ],
+          "options": [],
+          "answer": [],
+          "blanks": [],
+          "explain": "按报告完整性、代码规范性、结果正确性三部分评分。",
+          "fileCfg": {
+            "maxFiles": 5,
+            "maxMB": 30,
+            "types": ""
+          }
+        }
+      ]
+    }
+  ]
+}

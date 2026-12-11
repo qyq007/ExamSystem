@@ -1,0 +1,14 @@
+# 运行时数据（考试记录、学生上传的文件）不入库
+data/records/
+data/uploads/
+data/*.tmp
+
+# 依赖与打包产物
+node_modules/
+dist/
+*.log
+.DS_Store
+Thumbs.db
+
+# 开发辅助
+.tmp-ui/

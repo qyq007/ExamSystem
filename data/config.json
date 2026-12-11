@@ -1,15 +1,25 @@
 {
+  "version": 3,
   "exam": {
     "title": "在线考试系统",
     "code": "EXAM2026",
-    "paperId": "",
+    "paperId": "paper_demo",
     "loginMode": "code",
     "durationMin": 0,
     "startAt": "",
     "endAt": "",
     "allowReview": true,
     "allowLateSubmit": true,
+    "autoSubmitAtEnd": true,
+    "shuffleOptions": false,
+    "notice": "请按老师提供的登录信息进入答题，作答会自动保存并实时同步。",
+    "layoutMode": "paged",
+    "allowStudentSwitchLayout": true,
     "teacherPassword": "admin888",
-    "notice": "请按老师提供的登录信息进入答题，作答会自动保存并实时同步。"
+    "watermark": ""
+  },
+  "upload": {
+    "maxMB": 50,
+    "studentMaxMB": 30
   }
 }

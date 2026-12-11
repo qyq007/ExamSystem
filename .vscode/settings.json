@@ -1,0 +1,34 @@
+{
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.associations": {
+    "*.exambak": "json"
+  },
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "search.exclude": {
+    "data/uploads": true,
+    "data/records": true,
+    "dist": true,
+    "public/assets/vendor": true,
+    "node_modules": true
+  },
+  "files.watcherExclude": {
+    "**/data/uploads/**": true,
+    "**/data/records/**": true,
+    "**/node_modules/**": true,
+    "**/dist/**": true
+  },
+  "json.schemas": [
+    {
+      "fileMatch": ["/data/config.json"],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "exam": { "type": "object" },
+          "upload": { "type": "object" }
+        }
+      }
+    }
+  ]
+}

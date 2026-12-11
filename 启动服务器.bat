@@ -1,11 +1,11 @@
 @echo off
 setlocal enableextensions enabledelayedexpansion
 chcp 65001 >nul
-title 在线考试系统 - 服务端
+title 考试系统 - 服务端
 cd /d "%~dp0"
 
 echo ============================================================
-echo   在线考试系统  启动中...
+echo   考试系统  启动中...
 echo ============================================================
 echo.
 
@@ -35,10 +35,10 @@ exit /b 1
 :run
 echo 使用 Node 路径: %NODE_EXE%
 echo.
-"%NODE_EXE%" "%~dp0server.js"
+"%NODE_EXE%" "%~dp0server.js" %*
 set "CODE=%errorlevel%"
 echo.
-if not "%CODE%"=="0" echo [提示] 服务异常退出（代码 %CODE%），错误原因见上面的红字。
+if not "%CODE%"=="0" echo [提示] 服务异常退出（代码 %CODE%），错误原因见上面输出。
 echo.
 echo 服务已停止，按任意键关闭窗口。
 pause >nul

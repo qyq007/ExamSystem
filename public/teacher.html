@@ -3,66 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>教师端 · 在线考试</title>
+<title>在线考试 · 教师端</title>
+<link rel="icon" href="/assets/favicon.png">
 <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
 
-<!-- 登录 -->
+<!-- ==================== 登录 ==================== -->
 <section id="loginView" class="login-wrap">
   <div class="login-card">
     <div class="logo">师</div>
-    <h1>教师控制台</h1>
-    <div class="sub">请输入教师密码进入管理后台</div>
+    <h1>教师端</h1>
+    <div class="sub">输入教师密码进入管理后台</div>
     <div id="loginErr" class="err hidden"></div>
     <form id="loginForm">
       <div class="field">
         <label>教师密码</label>
         <input class="input" id="fPwd" type="password" placeholder="默认 admin888" autocomplete="current-password">
       </div>
-      <button class="btn primary" type="submit" id="btnLogin" style="width:100%;padding:11px;font-size:15px">登录</button>
+      <button class="btn primary" type="submit" style="width:100%;padding:11px;font-size:15px" id="btnLogin">进入后台</button>
     </form>
-    <div class="foot">默认密码 admin888，登录后可在「考试设置」中修改。</div>
+    <div class="foot" id="entryTip">学生入口：<span class="mono">/</span></div>
   </div>
 </section>
 
-<!-- 主界面 -->
+<!-- ==================== 主体 ==================== -->
 <section id="appView" class="t-shell hidden">
-  <header class="topbar">
-    <div class="brand" id="examTitle">在线考试 · 教师端</div>
-    <div class="t-tabs">
-      <button class="t-tab active" data-tab="students">学生与作答</button>
-      <button class="t-tab" data-tab="analysis">错因分析</button>
+  <header class="t-topbar">
+    <div class="logo">考</div>
+    <div class="tt" id="examTitle">在线考试系统</div>
+    <nav class="t-tabs" id="tabs">
+      <button class="t-tab active" data-tab="students">学生</button>
+      <button class="t-tab" data-tab="analysis">分析</button>
+      <button class="t-tab" data-tab="bank">题库</button>
       <button class="t-tab" data-tab="accounts">学生账号</button>
       <button class="t-tab" data-tab="settings">考试设置</button>
-    </div>
-    <div class="spacer"></div>
-    <span class="sync-tip" id="entryTip" title="学生用浏览器打开此地址"></span>
+      <button class="t-tab" data-tab="transfer">备份迁移</button>
+    </nav>
+    <div class="grow"></div>
     <button class="btn sm" id="btnExport">导出成绩</button>
-    <button class="btn sm" id="btnLogout">退出</button>
+    <button class="btn sm ghost" id="btnLogout">退出</button>
   </header>
 
-  <div class="t-body">
-    <!-- 学生列表 -->
+  <div class="t-body" id="tBody">
     <aside class="stu-list" id="stuList">
       <div class="head">
         <div class="row">
-          <h3>学生（<span id="stuCount">0</span>）</h3>
-          <span class="tag ok" id="onlineCount">在线 0</span>
+          <h3>考生 <span class="tag" id="stuCount">0</span></h3>
+          <span class="hint" id="onlineCount">在线 0</span>
         </div>
-        <input class="input sm" id="fSearch" placeholder="搜索姓名 / 学号" style="padding:6px 10px;font-size:13px">
+        <input class="input" id="fSearch" placeholder="搜索姓名 / 学号" autocomplete="off" style="padding:6px 10px">
       </div>
       <div class="items" id="stuItems"></div>
     </aside>
-
-    <!-- 主区域 -->
     <main class="t-main" id="tMain"></main>
   </div>
 </section>
 
-<div class="toast" id="toast"></div>
 <div id="modalRoot"></div>
+<div class="toast" id="toast"></div>
 
+<script src="/assets/vendor/mermaid.min.js"></script>
+<script src="/assets/common.js"></script>
+<script src="/assets/editor.js"></script>
 <script src="/assets/teacher.js"></script>
 </body>
 </html>
