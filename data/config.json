@@ -1,14 +1,15 @@
 {
   "exam": {
-    "title": "C++ 选拔赛模拟联考",
-    "code": "CPP2026",
-    "paperId": "paper1",
+    "title": "在线考试系统",
+    "code": "EXAM2026",
+    "paperId": "",
+    "loginMode": "code",
     "durationMin": 0,
     "startAt": "",
     "endAt": "",
     "allowReview": true,
     "allowLateSubmit": true,
     "teacherPassword": "admin888",
-    "notice": "共 50 题，满分 100 分。作答会自动保存到本机，并实时同步到教师端。"
+    "notice": "请按老师提供的登录信息进入答题，作答会自动保存并实时同步。"
   }
 }

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * C++ 在线作答系统 · 零依赖 Node.js 服务端
+ * 在线考试系统 · 零依赖 Node.js 服务端
  * 仅使用 Node 内置模块，无需 npm install。
  * 教师端：/teacher    学生端：/
  */
@@ -17,6 +17,7 @@ const PAPER_DIR = path.join(ROOT, 'papers');
 const DATA_DIR = path.join(ROOT, 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const SESSION_FILE = path.join(DATA_DIR, 'sessions.json');
+const STUDENT_FILE = path.join(DATA_DIR, 'students.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(PAPER_DIR, { recursive: true });
@@ -25,16 +26,18 @@ fs.mkdirSync(PAPER_DIR, { recursive: true });
 
 const DEFAULT_CONFIG = {
   exam: {
-    title: 'C++ 选拔赛模拟联考',
-    code: 'CPP2026',
+    title: '在线考试系统',
+    code: 'EXAM2026',
     paperId: '',
-    durationMin: 90,
+    // 学生登录方式：code = 凭本场考试码进入；account = 凭教师发放的账号密码进入
+    loginMode: 'code',
+    durationMin: 0,
     startAt: '',
     endAt: '',
     allowReview: true,
     allowLateSubmit: true,
     teacherPassword: 'admin888',
-    notice: '共 50 题，满分 100 分。作答会自动保存到本机，并实时同步到教师端。'
+    notice: '请按老师提供的登录信息进入答题，作答会自动保存并实时同步。'
   }
 };
 
@@ -68,6 +71,59 @@ function atomicWrite(file, text) {
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, text, 'utf8');
   fs.renameSync(tmp, file);
+}
+
+/* ------------------------------------------------------------------ 学生账号 */
+
+let studentAccounts = [];   // [{ account, password, name, sid, createdAt }]
+
+function normalizeAccount(o) {
+  return {
+    account: String(o && o.account != null ? o.account : '').trim(),
+    password: String(o && o.password != null ? o.password : ''),
+    name: String(o && o.name != null ? o.name : '').trim(),
+    sid: String(o && o.sid != null ? o.sid : '').trim(),
+    createdAt: Date.now()
+  };
+}
+
+function loadStudents() {
+  let raw = null;
+  try {
+    raw = JSON.parse(fs.readFileSync(STUDENT_FILE, 'utf8'));
+  } catch (e) {
+    raw = null;
+  }
+  if (Array.isArray(raw)) studentAccounts = raw.map(normalizeAccount);
+  else if (raw && Array.isArray(raw.accounts)) studentAccounts = raw.accounts.map(normalizeAccount);
+  else studentAccounts = [];
+  // 账号去重（保留首次出现），并补全姓名/学号
+  const seen = new Set();
+  studentAccounts = studentAccounts.filter(a => {
+    if (!a.account) return false;
+    const k = a.account.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    if (!a.name) a.name = a.account;
+    if (!a.sid) a.sid = a.account;
+    return true;
+  });
+  return studentAccounts;
+}
+
+function saveStudents() {
+  atomicWrite(STUDENT_FILE, JSON.stringify(studentAccounts, null, 2));
+}
+
+function findAccount(account) {
+  const key = String(account || '').trim().toLowerCase();
+  if (!key) return null;
+  return studentAccounts.find(a => a.account.toLowerCase() === key) || null;
+}
+
+function indexOfAccount(account) {
+  const key = String(account || '').trim().toLowerCase();
+  return studentAccounts.findIndex(a => a.account.toLowerCase() === key);
 }
 
 /* ------------------------------------------------------------------ 试卷解析 */
@@ -269,7 +325,7 @@ function loadPapers() {
   const list = [];
   let files = [];
   try {
-    files = fs.readdirSync(PAPER_DIR).filter(f => /\.md$/i.test(f)).sort();
+    files = fs.readdirSync(PAPER_DIR).filter(f => /\.md$/i.test(f) && !/^_/.test(f)).sort();
   } catch (e) {
     files = [];
   }
@@ -552,13 +608,14 @@ async function handleApi(req, res, u) {
       serverTime: nowMs(),
       exam: {
         title: config.exam.title,
-        code: config.exam.code,
+        loginMode: config.exam.loginMode === 'account' ? 'account' : 'code',
         paperId: config.exam.paperId,
         durationMin: config.exam.durationMin,
         allowReview: config.exam.allowReview,
         allowLateSubmit: config.exam.allowLateSubmit,
         notice: config.exam.notice
       },
+      paperReady: !!getPaper(config.exam.paperId),
       papers: [...papers.values()].map(x => ({ id: x.id, title: x.title, total: x.total })),
       examState: examStateFor(),
       ip: clientIP(req)
@@ -568,21 +625,38 @@ async function handleApi(req, res, u) {
   /* ---------- 学生 ---------- */
   if (p === '/api/student/login' && method === 'POST') {
     const body = await readBody(req);
-    const name = String(body.name || '').trim();
-    const sid = String(body.sid || '').trim();
-    const code = String(body.code || '').trim();
-    if (!name || !sid) return sendJSON(res, 400, { error: '请填写姓名和学号' });
-    if (code !== String(config.exam.code)) return sendJSON(res, 400, { error: '考试码不正确，请向老师确认' });
+    const mode = config.exam.loginMode === 'account' ? 'account' : 'code';
+    let name = '';
+    let sid = '';
+    let account = '';
+
+    if (mode === 'account') {
+      account = String(body.account || '').trim();
+      const password = String(body.password == null ? '' : body.password);
+      if (!account || !password) return sendJSON(res, 400, { error: '请填写账号和密码' });
+      const rec = findAccount(account);
+      if (!rec || rec.password !== password) {
+        return sendJSON(res, 400, { error: '账号或密码不正确，请向老师确认' });
+      }
+      name = rec.name || rec.account;
+      sid = rec.sid || rec.account;
+    } else {
+      name = String(body.name || '').trim();
+      sid = String(body.sid || '').trim();
+      const code = String(body.code || '').trim();
+      if (!name || !sid) return sendJSON(res, 400, { error: '请填写姓名和学号' });
+      if (code !== String(config.exam.code)) return sendJSON(res, 400, { error: '考试码不正确，请向老师确认' });
+    }
 
     const paper = getPaper(config.exam.paperId);
-    if (!paper) return sendJSON(res, 500, { error: '教师端尚未配置试卷' });
+    if (!paper) return sendJSON(res, 500, { error: '教师端尚未配置试卷，请联系老师导入题库' });
 
     // 同一学号复用记录（换设备续答）
     let s = Object.values(sessions).find(x => x.sid === sid && x.paperId === paper.id);
     if (!s) {
       s = {
         id: newToken(),
-        sid, name,
+        sid, name, account,
         paperId: paper.id,
         loginAt: nowMs(),
         lastSeen: nowMs(),
@@ -598,6 +672,7 @@ async function handleApi(req, res, u) {
       sessions[s.id] = s;
     } else {
       s.name = name;
+      if (account) s.account = account;
       s.lastSeen = nowMs();
       s.ip = clientIP(req);
     }
@@ -724,7 +799,7 @@ async function handleApi(req, res, u) {
         const g = s.status === 'submitted' ? gradeSession(s, paper) : null;
         const answered = Object.keys(s.answers || {}).length;
         return {
-          id: s.id, sid: s.sid, name: s.name, status: st,
+          id: s.id, sid: s.sid, name: s.name, account: s.account || '', status: st,
           answered, total: paper ? paper.total : 0,
           elapsed: s.elapsed || 0,
           score: g ? g.score : null,
@@ -748,6 +823,7 @@ async function handleApi(req, res, u) {
       exam: config.exam,
       examState: examStateFor(paper),
       papers: [...papers.values()].map(x => ({ id: x.id, title: x.title, total: x.total, fullScore: x.fullScore })),
+      accountTotal: studentAccounts.length,
       paperTitle: paper ? paper.title : '',
       totalQuestions: paper ? paper.total : 0,
       fullScore: paper ? paper.fullScore : 0,
@@ -763,7 +839,10 @@ async function handleApi(req, res, u) {
     const oldPaper = config.exam.paperId;
     if (typeof e.title === 'string') config.exam.title = e.title.trim() || DEFAULT_CONFIG.exam.title;
     if (typeof e.code === 'string' && e.code.trim()) config.exam.code = e.code.trim();
-    if (typeof e.paperId === 'string' && papers.has(e.paperId)) config.exam.paperId = e.paperId;
+    if (typeof e.paperId === 'string' && (papers.has(e.paperId) || e.paperId === '')) config.exam.paperId = e.paperId;
+    if (typeof e.loginMode === 'string') {
+      config.exam.loginMode = e.loginMode === 'account' ? 'account' : 'code';
+    }
     if (e.durationMin !== undefined) config.exam.durationMin = Math.max(0, parseInt(e.durationMin, 10) || 0);
     if (typeof e.startAt === 'string') config.exam.startAt = e.startAt;
     if (typeof e.endAt === 'string') config.exam.endAt = e.endAt;
@@ -774,6 +853,85 @@ async function handleApi(req, res, u) {
     saveConfig();
     if (oldPaper !== config.exam.paperId) loadPapers();
     return sendJSON(res, 200, { ok: true, exam: config.exam });
+  }
+
+  if (p === '/api/admin/accounts' && method === 'GET') {
+    if (!requireAdmin(u, res)) return;
+    return sendJSON(res, 200, {
+      ok: true,
+      loginMode: config.exam.loginMode,
+      accounts: studentAccounts.map(a => ({ account: a.account, password: a.password, name: a.name, sid: a.sid }))
+    });
+  }
+
+  if (p === '/api/admin/accounts' && method === 'POST') {
+    if (!requireAdmin(u, res)) return;
+    const body = await readBody(req);
+    const action = String(body.action || '');
+
+    if (action === 'add' || action === 'update') {
+      const src = body.account && typeof body.account === 'object' ? body.account : body;
+      const acc = normalizeAccount(src);
+      if (!acc.account) return sendJSON(res, 400, { error: '账号不能为空' });
+      if (!acc.password) return sendJSON(res, 400, { error: '密码不能为空' });
+      if (!acc.name) acc.name = acc.account;
+      if (!acc.sid) acc.sid = acc.account;
+      const idx = indexOfAccount(acc.account);
+      if (idx >= 0) {
+        acc.createdAt = studentAccounts[idx].createdAt || Date.now();
+        studentAccounts[idx] = acc;
+      } else {
+        studentAccounts.push(acc);
+      }
+      saveStudents();
+      return sendJSON(res, 200, { ok: true, total: studentAccounts.length, replaced: idx >= 0 });
+    }
+
+    if (action === 'remove') {
+      const idx = indexOfAccount(body.account);
+      if (idx < 0) return sendJSON(res, 404, { error: '账号不存在' });
+      studentAccounts.splice(idx, 1);
+      saveStudents();
+      return sendJSON(res, 200, { ok: true, total: studentAccounts.length });
+    }
+
+    if (action === 'clear') {
+      studentAccounts = [];
+      saveStudents();
+      return sendJSON(res, 200, { ok: true, total: 0 });
+    }
+
+    if (action === 'import') {
+      const text = String(body.text || '');
+      let added = 0, updated = 0, bad = 0;
+      const lines = text.replace(/\r\n?/g, '\n').split('\n');
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t || t.startsWith('#')) continue;
+        // 支持：账号,密码[,姓名][,学号]；分隔符可为半角/全角逗号、制表符、竖线
+        const cols = t.split(/[,，\t|]+/).map(x => x.trim());
+        const acc = normalizeAccount({
+          account: cols[0],
+          password: cols[1],
+          name: cols[2] || cols[0],
+          sid: cols[3] || cols[0]
+        });
+        if (!acc.account || !acc.password) { bad++; continue; }
+        const idx = indexOfAccount(acc.account);
+        if (idx >= 0) {
+          acc.createdAt = studentAccounts[idx].createdAt || Date.now();
+          studentAccounts[idx] = acc;
+          updated++;
+        } else {
+          studentAccounts.push(acc);
+          added++;
+        }
+      }
+      saveStudents();
+      return sendJSON(res, 200, { ok: true, added, updated, bad, total: studentAccounts.length });
+    }
+
+    return sendJSON(res, 400, { error: '未知操作' });
   }
 
   if (p === '/api/admin/student' && method === 'GET') {
@@ -813,7 +971,11 @@ async function handleApi(req, res, u) {
   if (p === '/api/admin/analysis' && method === 'GET') {
     if (!requireAdmin(u, res)) return;
     const paper = getPaper(config.exam.paperId);
-    if (!paper) return sendJSON(res, 500, { error: '试卷缺失' });
+    if (!paper) {
+      return sendJSON(res, 200, {
+        ok: true, paperTitle: '', submitted: 0, questions: [], topics: [], sections: []
+      });
+    }
     const items = flattenPaper(paper);
     const all = Object.values(sessions).filter(s => s.status === 'submitted' && s.paperId === paper.id);
 
@@ -927,7 +1089,7 @@ function csvCell(v) {
 
 function publicSession(s) {
   return {
-    id: s.id, sid: s.sid, name: s.name, paperId: s.paperId,
+    id: s.id, sid: s.sid, name: s.name, account: s.account || '', paperId: s.paperId,
     status: s.status, answers: s.answers || {}, index: s.index || 0,
     elapsed: s.elapsed || 0, loginAt: s.loginAt, submittedAt: s.submittedAt || 0,
     lastSeen: s.lastSeen || 0, ip: s.ip || '', score: s.score
@@ -983,6 +1145,7 @@ function createServer() {
 function start(port, retry) {
   loadConfig();
   loadSessions();
+  loadStudents();
   const list = loadPapers();
   saveConfig();
 
@@ -1001,11 +1164,16 @@ function start(port, retry) {
     const ip = ips[0] || '127.0.0.1';
     console.log('');
     console.log('============================================================');
-    console.log('  C++ 在线作答系统  已启动');
+    console.log('  在线考试系统  已启动');
     console.log('------------------------------------------------------------');
-    console.log(`  试卷数量 : ${list.length} 套  (${list.map(x => x.id).join(', ')})`);
-    console.log(`  当前试卷 : ${config.exam.paperId}  共 ${list.find(x => x.id === config.exam.paperId)?.total || 0} 题`);
-    console.log(`  考试码   : ${config.exam.code}`);
+    console.log(`  试卷数量 : ${list.length} 套  (${list.map(x => x.id).join(', ') || '暂无试卷'})`);
+    console.log(`  当前试卷 : ${config.exam.paperId || '未配置'}  共 ${list.find(x => x.id === config.exam.paperId)?.total || 0} 题`);
+    console.log(`  登录方式 : ${config.exam.loginMode === 'account' ? '账号 + 密码' : '考试码 + 姓名 + 学号'}`);
+    if (config.exam.loginMode === 'account') {
+      console.log(`  学生账号 : ${studentAccounts.length} 个`);
+    } else {
+      console.log(`  考试码   : ${config.exam.code}`);
+    }
     console.log('------------------------------------------------------------');
     console.log(`  教师端   : http://${ip}:${port}/teacher`);
     console.log(`  学生端   : http://${ip}:${port}/`);

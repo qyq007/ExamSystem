@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>C++ 在线作答 · 学生端</title>
+<title>在线考试 · 学生端</title>
 <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
@@ -11,26 +11,38 @@
 <!-- 登录 -->
 <section id="loginView" class="login-wrap">
   <div class="login-card">
-    <div class="logo">C+</div>
-    <h1 id="loginTitle">C++ 选拔赛在线作答</h1>
-    <div class="sub" id="loginSub">请输入老师提供的考试码与个人信息</div>
+    <div class="logo">考</div>
+    <h1 id="loginTitle">在线考试</h1>
+    <div class="sub" id="loginSub">请输入老师提供的登录信息</div>
     <div id="loginErr" class="err hidden"></div>
     <form id="loginForm">
-      <div class="field">
-        <label>考试码 <b>*</b></label>
-        <input class="input" id="fCode" placeholder="例如 CPP2026" autocomplete="off" spellcheck="false">
+      <div id="modeCode">
+        <div class="field">
+          <label>考试码 <b>*</b></label>
+          <input class="input" id="fCode" placeholder="请输入老师提供的本场考试码" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>姓名 <b>*</b></label>
+          <input class="input" id="fName" placeholder="请输入真实姓名" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>学号 / 考号 <b>*</b></label>
+          <input class="input" id="fSid" placeholder="用于教师端识别，请勿填错" autocomplete="off">
+        </div>
       </div>
-      <div class="field">
-        <label>姓名 <b>*</b></label>
-        <input class="input" id="fName" placeholder="请输入真实姓名" autocomplete="off">
-      </div>
-      <div class="field">
-        <label>学号 / 考号 <b>*</b></label>
-        <input class="input" id="fSid" placeholder="用于教师端识别，请勿填错" autocomplete="off">
+      <div id="modeAccount" class="hidden">
+        <div class="field">
+          <label>账号 <b>*</b></label>
+          <input class="input" id="fAccount" placeholder="请输入老师发放的账号" autocomplete="username" spellcheck="false">
+        </div>
+        <div class="field">
+          <label>密码 <b>*</b></label>
+          <input class="input" id="fPassword" type="password" placeholder="请输入密码" autocomplete="current-password">
+        </div>
       </div>
       <button class="btn primary" type="submit" id="btnLogin" style="width:100%;padding:11px;font-size:15px">进入答题</button>
     </form>
-    <div class="foot">同一学号可换设备续答；答案会自动保存到本机。</div>
+    <div class="foot" id="loginFoot">同一学号可换设备续答；答案会自动保存到本机。</div>
   </div>
 </section>
 

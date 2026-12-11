@@ -1,14 +1,15 @@
 (function () {
   'use strict';
 
-  var KEY = 'cpp_exam_local_v1';
+  var KEY = 'exam_local_v1';
   var $ = function (id) { return document.getElementById(id); };
 
   var state = {
     token: '', paper: null, answers: {}, marked: {}, index: 0,
     submitted: false, score: null, full: 0, review: null,
     loginAt: 0, elapsed: 0, examState: null, serverOffset: 0,
-    sid: '', name: '', online: true, lastSync: 0, cfg: null
+    sid: '', name: '', account: '', online: true, lastSync: 0, cfg: null,
+    loginMode: 'code'
   };
   var flat = [];
   var syncBusy = false, needSync = false, syncTimer = null, timerHandle = null;
@@ -50,7 +51,7 @@
   function saveLocal() {
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        token: state.token, sid: state.sid, name: state.name,
+        token: state.token, sid: state.sid, name: state.name, account: state.account,
         paperId: state.paper ? state.paper.id : '',
         answers: state.answers, marked: state.marked, index: state.index,
         loginAt: state.loginAt, elapsed: state.elapsed, ts: Date.now()
@@ -113,6 +114,7 @@
     state.elapsed = r.session.elapsed || 0;
     state.sid = r.session.sid;
     state.name = r.session.name;
+    state.account = r.session.account || '';
     state.submitted = !!r.submitted;
     state.score = r.score;
     state.full = r.full;
@@ -369,31 +371,63 @@
     $('btnSubmit').disabled = false;
     $('btnSubmit').textContent = '交卷';
     $('fName').value = ''; $('fSid').value = ''; $('fCode').value = '';
+    $('fAccount').value = ''; $('fPassword').value = '';
+    state.account = '';
     showLogin('');
     $('loginErr').classList.add('hidden');
   }
 
   /* ---------------- 登录 ---------------- */
+  function applyLoginMode(mode) {
+    state.loginMode = mode === 'account' ? 'account' : 'code';
+    var isAcc = state.loginMode === 'account';
+    $('modeCode').classList.toggle('hidden', isAcc);
+    $('modeAccount').classList.toggle('hidden', !isAcc);
+    $('loginFoot').textContent = isAcc
+      ? '账号由老师统一发放；同一账号可换设备续答，答案自动保存到本机。'
+      : '同一学号可换设备续答；答案会自动保存到本机。';
+  }
+
+  function loginError(msg) {
+    $('loginErr').textContent = msg;
+    $('loginErr').classList.remove('hidden');
+  }
+
   async function doLogin(ev) {
     ev.preventDefault();
-    var code = $('fCode').value.trim();
-    var name = $('fName').value.trim();
-    var sid = $('fSid').value.trim();
+    var isAcc = state.loginMode === 'account';
+    var body = {};
     $('loginErr').classList.add('hidden');
-    if (!code || !name || !sid) {
-      $('loginErr').textContent = '请完整填写考试码、姓名和学号';
-      $('loginErr').classList.remove('hidden');
-      return;
+
+    if (isAcc) {
+      body.account = $('fAccount').value.trim();
+      body.password = $('fPassword').value;
+      if (!body.account || !body.password) {
+        loginError('请填写账号和密码');
+        return;
+      }
+    } else {
+      body.code = $('fCode').value.trim();
+      body.name = $('fName').value.trim();
+      body.sid = $('fSid').value.trim();
+      if (!body.code || !body.name || !body.sid) {
+        loginError('请完整填写考试码、姓名和学号');
+        return;
+      }
     }
+
     $('btnLogin').disabled = true;
     $('btnLogin').textContent = '正在进入…';
     var local = loadLocal();
     try {
-      var r = await api('POST', '/api/student/login', { code: code, name: name, sid: sid });
+      var r = await api('POST', '/api/student/login', body);
       state.token = r.token;
-      var sameUser = local && (local.sid === sid) && local.token;
+      var sameUser = local && local.token && (
+        isAcc ? (local.account && local.account === body.account)
+              : (local.sid === body.sid)
+      );
       applySession(r, sameUser ? local : null);
-      if (sameUser && local && local.token && local.token !== r.token) {
+      if (sameUser && local.token !== r.token) {
         // 旧 token 失效但仍保留本机答案，登录后立即回传
         sync();
       }
@@ -404,8 +438,7 @@
         showExam();
       }
     } catch (e) {
-      $('loginErr').textContent = e.message;
-      $('loginErr').classList.remove('hidden');
+      loginError(e.message);
     } finally {
       $('btnLogin').disabled = false;
       $('btnLogin').textContent = '进入答题';
@@ -414,16 +447,23 @@
 
   /* ---------------- 启动 ---------------- */
   async function init() {
+    var modeSet = false;
     try {
       var meta = await api('GET', '/api/meta');
       state.cfg = meta.exam;
+      applyLoginMode(meta.exam.loginMode);
+      modeSet = true;
       $('loginTitle').textContent = meta.exam.title;
-      $('loginSub').textContent = meta.exam.notice || '请输入老师提供的考试码与个人信息';
+      $('loginSub').textContent = meta.exam.notice || '请输入老师提供的登录信息';
       document.title = meta.exam.title + ' · 学生端';
+      if (meta.paperReady === false) {
+        $('loginFoot').textContent = '当前还没有可用试卷，请联系老师导入题库后再登录。';
+      }
     } catch (e) {
       $('loginErr').textContent = '无法连接服务器，请确认老师端已启动';
       $('loginErr').classList.remove('hidden');
     }
+    if (!modeSet) applyLoginMode('code');
 
     var local = loadLocal();
     if (local && local.token) {
@@ -440,7 +480,8 @@
       } catch (e) {
         $('fName').value = local.name || '';
         $('fSid').value = local.sid || '';
-        showLogin('本机保存了未提交的作答记录，请重新输入考试码继续作答');
+        $('fAccount').value = local.account || '';
+        showLogin('本机保存了未提交的作答记录，请重新登录继续作答');
         return;
       }
     }

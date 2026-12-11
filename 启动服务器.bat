@@ -1,11 +1,11 @@
 @echo off
 setlocal enableextensions enabledelayedexpansion
 chcp 65001 >nul
-title C++ 在线作答系统 - 服务端
+title 在线考试系统 - 服务端
 cd /d "%~dp0"
 
 echo ============================================================
-echo   C++ 在线作答系统  启动中...
+echo   在线考试系统  启动中...
 echo ============================================================
 echo.
 

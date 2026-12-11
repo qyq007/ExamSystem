@@ -2,11 +2,11 @@
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
-  var TOKEN_KEY = 'cpp_exam_teacher_token';
+  var TOKEN_KEY = 'exam_teacher_token';
 
   var T = {
     token: '', tab: 'students', overview: null, selected: '',
-    detail: null, analysis: null, filter: '', pollTimer: null,
+    detail: null, analysis: null, accounts: null, filter: '', pollTimer: null,
     lastDetailAt: 0, busy: false
   };
 
@@ -139,10 +139,13 @@
   function renderEmptyMain() {
     var o = T.overview;
     var st = o ? o.stats : { total: 0, online: 0, submitted: 0, avg: 0 };
+    var hasPaper = !!(o && o.totalQuestions);
+    var paperLine = hasPaper
+      ? esc(o.paperTitle || '') + '　共 ' + o.totalQuestions + ' 题 / ' + o.fullScore + ' 分'
+      : '尚未导入可用试卷 —— 请把 .md 试卷放进 papers 目录，再到「考试设置」点「重新加载题库」';
     $('tMain').innerHTML =
       '<div class="t-card"><h2>' + esc(o ? o.exam.title : '') + '</h2>' +
-      '<div class="desc">' + esc(o && o.paperTitle ? o.paperTitle : '') +
-      '　共 ' + (o ? o.totalQuestions : 0) + ' 题 / ' + (o ? o.fullScore : 0) + ' 分</div>' +
+      '<div class="desc">' + paperLine + '</div>' +
       '<div class="kpis">' +
       '<div class="kpi"><div class="k">参考学生</div><div class="v">' + st.total + '<small> 人</small></div></div>' +
       '<div class="kpi"><div class="k">当前在线</div><div class="v">' + st.online + '<small> 人</small></div></div>' +
@@ -361,6 +364,8 @@
       return '<option value="' + esc(p.id) + '"' + (p.id === e.paperId ? ' selected' : '') + '>' +
         esc(p.title) + '（' + p.total + ' 题）</option>';
     }).join('');
+    if (!paperOpts) paperOpts = '<option value="">（题库为空，请先导入试卷）</option>';
+    var isAcc = e.loginMode === 'account';
     function dt(v) {
       if (!v) return '';
       var d = new Date(v);
@@ -373,7 +378,12 @@
       '<div class="t-card"><h2>考试设置</h2><div class="desc">修改后立即生效，学生刷新页面即可获取新配置</div>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin-top:16px">' +
       '<div class="field"><label>考试名称</label><input class="input" id="sTitle" value="' + esc(e.title) + '"></div>' +
-      '<div class="field"><label>考试码（学生凭此进入）</label><input class="input" id="sCode" value="' + esc(e.code) + '"></div>' +
+      '<div class="field"><label>考试码（仅考试码登录时使用）</label><input class="input" id="sCode" value="' + esc(e.code) + '"></div>' +
+      '<div class="field" style="grid-column:1/3"><label>学生登录方式</label>' +
+      '<select class="select" id="sLoginMode">' +
+      '<option value="code"' + (!isAcc ? ' selected' : '') + '>考试码登录 —— 学生输入考试码 + 姓名 + 学号</option>' +
+      '<option value="account"' + (isAcc ? ' selected' : '') + '>账号密码登录 —— 学生输入教师发放的账号 + 密码</option>' +
+      '</select><div class="hint" id="loginModeHint"></div></div>' +
       '<div class="field"><label>使用试卷</label><select class="select" id="sPaper">' + paperOpts + '</select></div>' +
       '<div class="field"><label>考试时长（分钟，0 表示不限时）</label><input class="input" id="sDur" type="number" min="0" value="' + (e.durationMin || 0) + '"></div>' +
       '<div class="field"><label>开始时间（留空表示随时可进）</label><input class="input" id="sStart" type="datetime-local" value="' + dt(e.startAt) + '"></div>' +
@@ -396,6 +406,14 @@
       '<div class="code" style="font-family:Consolas,monospace;background:#f7f9fc;border:1px solid #eef2f7;border-radius:8px;padding:10px 12px">' +
       esc(location.origin) + '/</div>' +
       '<div class="hint">请确保学生电脑与本机在同一局域网，并允许防火墙放行端口。教师端地址为本页面的 /teacher。</div></div>';
+
+    function refreshLoginHint() {
+      $('loginModeHint').textContent = $('sLoginMode').value === 'account'
+        ? '学生端会显示「账号 + 密码」登录框；账号请在顶部「学生账号」页添加或批量导入，改动即时生效。'
+        : '学生端会显示「考试码 + 姓名 + 学号」登录框；请把考试码提前告知学生。';
+    }
+    $('sLoginMode').addEventListener('change', refreshLoginHint);
+    refreshLoginHint();
 
     $('btnSave').addEventListener('click', saveSettings);
     $('btnReload').addEventListener('click', function () {
@@ -421,6 +439,7 @@
         title: $('sTitle').value,
         code: $('sCode').value,
         paperId: $('sPaper').value,
+        loginMode: $('sLoginMode').value,
         durationMin: parseInt($('sDur').value, 10) || 0,
         startAt: $('sStart').value,
         endAt: $('sEnd').value,
@@ -428,12 +447,141 @@
         allowReview: $('sReview').value === '1'
       }
     };
+    var prevMode = T.overview && T.overview.exam ? T.overview.exam.loginMode : '';
+    if (body.exam.loginMode === 'account' && !(T.overview && T.overview.accountTotal)) {
+      if (!confirm('「学生账号」里还没有任何账号，切到账号密码登录后学生将无法进入考试。\n\n仍要保存吗？（可先到「学生账号」页添加或导入）')) return;
+    }
     var pwd = $('sPwd').value.trim();
     if (pwd) body.exam.teacherPassword = pwd;
     api('POST', '/api/admin/config' + q(T.token), body).then(function () {
-      toast('设置已保存');
+      toast(prevMode !== body.exam.loginMode ? '登录方式已切换，请通知学生刷新页面' : '设置已保存', 3000);
       return loadOverview();
     }).catch(function (e) { toast(e.message); });
+  }
+
+  /* ---------------- 学生账号 ---------------- */
+  function loadAccounts(render) {
+    return api('GET', '/api/admin/accounts' + q(T.token)).then(function (r) {
+      T.accounts = r;
+      if (render !== false) renderAccounts();
+      return r;
+    }).catch(function (e) { toast(e.message); });
+  }
+
+  function postAccount(body, okMsg) {
+    return api('POST', '/api/admin/accounts' + q(T.token), body).then(function () {
+      if (okMsg) toast(okMsg);
+      return loadAccounts();
+    }).catch(function (e) { toast(e.message); });
+  }
+
+  function renderAccounts() {
+    var a = T.accounts || { accounts: [], loginMode: 'code' };
+    var list = a.accounts || [];
+    var isAcc = a.loginMode === 'account';
+
+    var modeCard =
+      '<div class="t-card"><h2>学生账号</h2>' +
+      '<div class="desc">账号密码登录时，学生凭下方账号与密码进入考试；考试码登录时此表暂不生效，账号会保留，随时可切回。</div>' +
+      '<div style="margin-top:12px">' +
+      (isAcc ? '<span class="tag ok">当前登录方式：账号 + 密码</span>'
+             : '<span class="tag warn">当前登录方式：考试码</span>') +
+      '　<span class="tag">账号总数 ' + list.length + '</span>' +
+      '</div>' +
+      (isAcc ? '' : '<div class="hint">要启用账号密码登录，请到「考试设置 → 学生登录方式」切换后保存。</div>') +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:flex-end">' +
+      '<div class="field" style="margin:0;flex:1 1 140px"><label>账号</label><input class="input" id="aAcc" placeholder="如 s001" autocomplete="off"></div>' +
+      '<div class="field" style="margin:0;flex:1 1 140px"><label>密码</label><input class="input" id="aPwd" placeholder="如 123456" autocomplete="off"></div>' +
+      '<div class="field" style="margin:0;flex:1 1 120px"><label>姓名（选填）</label><input class="input" id="aName" placeholder="默认同账号" autocomplete="off"></div>' +
+      '<div class="field" style="margin:0;flex:1 1 120px"><label>学号（选填）</label><input class="input" id="aSid" placeholder="默认同账号" autocomplete="off"></div>' +
+      '<button class="btn primary" id="btnAddAcc">添加 / 覆盖</button>' +
+      '</div></div>';
+
+    var rows = list.length ? list.map(function (x, i) {
+      return '<tr>' +
+        '<td class="num"><b>' + esc(x.account) + '</b></td>' +
+        '<td>' + esc(x.name || '—') + '</td>' +
+        '<td class="num">' + esc(x.sid || '—') + '</td>' +
+        '<td class="num">' + esc(x.password || '') + '</td>' +
+        '<td style="white-space:nowrap">' +
+        '<button class="btn sm" data-act="pwd" data-i="' + i + '">改密</button> ' +
+        '<button class="btn sm danger" data-act="del" data-i="' + i + '">删除</button>' +
+        '</td></tr>';
+    }).join('') : '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:20px">还没有学生账号，可用上面的表单添加，或在下方批量导入</td></tr>';
+
+    var tableCard =
+      '<div class="t-card"><h3 style="margin:0 0 12px;font-size:15px;color:#1f4e79">账号列表（' + list.length + '）</h3>' +
+      '<div style="overflow:auto;max-height:460px"><table class="tbl"><thead><tr>' +
+      '<th style="width:140px">账号</th><th style="width:120px">姓名</th><th style="width:140px">学号</th>' +
+      '<th style="width:120px">密码</th><th style="width:150px">操作</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+
+    var importCard =
+      '<div class="t-card"><h3 style="margin:0 0 10px;font-size:15px;color:#1f4e79">批量导入</h3>' +
+      '<div class="hint" style="margin-bottom:8px">每行一条，格式 <b>账号,密码[,姓名][,学号]</b>，支持逗号 / 制表符 / 竖线分隔；从 Excel 复制两列直接粘贴即可，已存在的账号会被覆盖。</div>' +
+      '<textarea class="textarea" id="aImport" rows="8" style="font-family:Consolas,monospace;font-size:13px" placeholder="s001,123456,张三,2026001&#10;s002,123456,李四,2026002"></textarea>' +
+      '<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">' +
+      '<button class="btn primary" id="btnImport">导入</button>' +
+      '<button class="btn" id="btnCopyAcc">复制账号密码表</button>' +
+      '<button class="btn danger" id="btnClearAcc">清空全部账号</button>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:12px">切到账号密码登录后，学生端只剩「账号 + 密码」两个输入框；姓名与学号取自上表，用于教师端识别和成绩导出。</div></div>';
+
+    $('tMain').innerHTML = modeCard + tableCard + importCard;
+
+    $('btnAddAcc').addEventListener('click', function () {
+      var acc = $('aAcc').value.trim();
+      var pwd = $('aPwd').value.trim();
+      if (!acc || !pwd) { toast('账号和密码都要填'); return; }
+      postAccount({
+        action: 'add',
+        account: { account: acc, password: pwd, name: $('aName').value.trim(), sid: $('aSid').value.trim() }
+      }, '已保存账号 ' + acc);
+    });
+
+    Array.prototype.forEach.call($('tMain').querySelectorAll('button[data-act]'), function (b) {
+      b.addEventListener('click', function () {
+        var x = list[parseInt(b.getAttribute('data-i'), 10)];
+        if (!x) return;
+        if (b.getAttribute('data-act') === 'del') {
+          if (!confirm('删除账号「' + x.account + '」？该生已有作答记录不受影响。')) return;
+          postAccount({ action: 'remove', account: x.account }, '已删除 ' + x.account);
+        } else {
+          var np = prompt('为「' + x.account + '」设置新密码：', x.password || '');
+          if (np == null) return;
+          np = np.trim();
+          if (!np) { toast('密码不能为空'); return; }
+          postAccount({ action: 'update', account: { account: x.account, password: np, name: x.name, sid: x.sid } }, '密码已更新');
+        }
+      });
+    });
+
+    $('btnImport').addEventListener('click', function () {
+      var text = $('aImport').value;
+      if (!text.trim()) { toast('请先粘贴账号数据'); return; }
+      api('POST', '/api/admin/accounts' + q(T.token), { action: 'import', text: text }).then(function (r) {
+        toast('导入完成：新增 ' + r.added + '，更新 ' + r.updated + (r.bad ? '，跳过 ' + r.bad + ' 行' : ''), 3200);
+        return loadAccounts();
+      }).catch(function (e) { toast(e.message); });
+    });
+
+    $('btnCopyAcc').addEventListener('click', function () {
+      if (!list.length) { toast('还没有账号'); return; }
+      var txt = list.map(function (x) { return [x.account, x.password, x.name, x.sid].join('\t'); }).join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt)
+          .then(function () { toast('已复制 ' + list.length + ' 条，可直接粘贴到 Excel'); })
+          .catch(function () { toast('复制失败，请手动选中表格复制'); });
+      } else {
+        toast('当前浏览器不支持一键复制，请手动复制表格');
+      }
+    });
+
+    $('btnClearAcc').addEventListener('click', function () {
+      if (!list.length) { toast('没有账号可清空'); return; }
+      if (!confirm('清空全部 ' + list.length + ' 个学生账号？此操作不可撤销。')) return;
+      postAccount({ action: 'clear' }, '已清空全部账号');
+    });
   }
 
   /* ---------------- tab / 轮询 ---------------- */
@@ -448,6 +596,8 @@
       if (T.selected) loadDetail(T.selected, false); else renderEmptyMain();
     } else if (tab === 'analysis') {
       loadAnalysis();
+    } else if (tab === 'accounts') {
+      loadAccounts();
     } else if (tab === 'settings') {
       renderSettings();
     }
